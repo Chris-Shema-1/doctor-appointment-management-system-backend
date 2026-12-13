@@ -716,26 +716,12 @@
           "response": []
         },
         {
-          "name": "D3 - restore Habimana to Pediatrics only",
+          "name": "D3 - clean up: remove Cardiology from Habimana again",
           "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/physicians/update/{{otherPhysicianId}}",
-            "description": "Puts the seed data back (Habimana holds exactly one medical field).",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Eric\",\n  \"lastName\": \"Habimana\",\n  \"licenceNumber\": \"RMDC-1003\",\n  \"consultingRoom\": {\n    \"id\": \"{{otherPhysicianRoomId}}\"\n  },\n  \"medicalFields\": [\n    {\n      \"id\": \"{{pediatricsId}}\"\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/physicians/{{otherPhysicianId}}/medical-fields/{{medicalFieldId}}",
+            "description": "Takes away the medical field added by D3, so Habimana holds only Pediatrics again (seed data). 200 \"Medical field removed from the physician\"."
           },
           "response": []
         },
