@@ -27,6 +27,10 @@ public interface ConsultationRepository extends JpaRepository<Consultation, UUID
     boolean existsByPhysicianAndConsultDateAndStatusNot(Physician physician, LocalDate consultDate,
             ConsultationStatus status);
 
+    // same check for an update: leave out the consultation being updated, so it does not clash with itself
+    boolean existsByPhysicianAndConsultDateAndStatusNotAndIdNot(Physician physician, LocalDate consultDate,
+            ConsultationStatus status, UUID id);
+
     // safe delete of a physician: does any consultation still point at this physician?
     boolean existsByPhysician(Physician physician);
 

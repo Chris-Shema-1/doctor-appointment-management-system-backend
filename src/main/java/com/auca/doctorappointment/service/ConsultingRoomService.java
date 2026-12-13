@@ -20,6 +20,9 @@ public class ConsultingRoomService {
     private PhysicianRepository physicianRepository;
 
     public String save(ConsultingRoom consultingRoom) {
+        if (consultingRoomRepository.existsByRoomNumber(consultingRoom.getRoomNumber())) {
+            return "A consulting room with that roomNumber already exists";
+        }
         consultingRoom.setId(null);
         consultingRoomRepository.save(consultingRoom);
         return "Consulting room saved successfully";
@@ -43,6 +46,10 @@ public class ConsultingRoomService {
         Optional<ConsultingRoom> consultingRoom = consultingRoomRepository.findById(id);
         if (consultingRoom.isEmpty()) {
             return "The consulting room with that id does not exist";
+        }
+        // keeping its own number is fine; taking another room's number is not
+        if (consultingRoomRepository.existsByRoomNumberAndIdNot(newData.getRoomNumber(), id)) {
+            return "A consulting room with that roomNumber already exists";
         }
         consultingRoom.get().setRoomNumber(newData.getRoomNumber());
         consultingRoom.get().setName(newData.getName());

@@ -2,6 +2,7 @@ package com.auca.doctorappointment.controller;
 
 import com.auca.doctorappointment.entity.LabTest;
 import com.auca.doctorappointment.service.LabTestService;
+import com.auca.doctorappointment.response.MessageResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,11 +23,11 @@ public class LabTestController {
     public ResponseEntity<?> save(@RequestParam UUID consultationId, @RequestBody LabTest labTest) {
         String message = labTestService.save(consultationId, labTest);
         if (message.equals("The consultation with that id does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
         } else if (message.equals("Lab tests are only for ATTENDED consultations")) {
-            return new ResponseEntity<>(message, HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.BAD_REQUEST);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.CREATED);
+            return new ResponseEntity<>(new MessageResponse(message, labTest.getId()), HttpStatus.CREATED);
         }
     }
 
@@ -41,9 +42,9 @@ public class LabTestController {
     public ResponseEntity<?> delete(@PathVariable UUID id) {
         String message = labTestService.delete(id);
         if (message.equals("The lab test with that id does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.OK);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
         }
     }
 }

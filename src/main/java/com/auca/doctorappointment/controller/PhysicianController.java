@@ -2,6 +2,7 @@ package com.auca.doctorappointment.controller;
 
 import com.auca.doctorappointment.entity.Physician;
 import com.auca.doctorappointment.service.PhysicianService;
+import com.auca.doctorappointment.response.MessageResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,9 +24,11 @@ public class PhysicianController {
         String message = physicianService.save(physician);
         if (message.equals("The consulting room with that id does not exist")
                 || message.equals("That medical field does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
+        } else if (message.equals("That consulting room is taken by another physician")) {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.CONFLICT);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.CREATED);
+            return new ResponseEntity<>(new MessageResponse(message, physician.getId()), HttpStatus.CREATED);
         }
     }
 
@@ -44,21 +47,20 @@ public class PhysicianController {
     public ResponseEntity<?> getById(@PathVariable UUID id) {
         Optional<Physician> physician = physicianService.getById(id);
         if (physician.isEmpty()) {
-            return new ResponseEntity<>("The physician with that id does not exist", HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse("The physician with that id does not exist"), HttpStatus.NOT_FOUND);
         } else {
             return new ResponseEntity<>(physician.get(), HttpStatus.OK);
         }
     }
 
+    // firstName, lastName and licenceNumber only; consultingRoom and medicalFields in the body are ignored
     @PutMapping("/update/{id}")
     public ResponseEntity<?> update(@PathVariable UUID id, @RequestBody Physician physician) {
         String message = physicianService.update(id, physician);
-        if (message.equals("The physician with that id does not exist")
-                || message.equals("The consulting room with that id does not exist")
-                || message.equals("That medical field does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+        if (message.equals("The physician with that id does not exist")) {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.OK);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
         }
     }
 
@@ -68,11 +70,36 @@ public class PhysicianController {
         String message = physicianService.addMedicalField(physicianId, medicalFieldId);
         if (message.equals("The physician with that id does not exist")
                 || message.equals("That medical field does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
         } else if (message.equals("The physician already has that medical field")) {
-            return new ResponseEntity<>(message, HttpStatus.CONFLICT);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.CONFLICT);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.OK);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
+        }
+    }
+
+    // DELETE /api/physicians/{physicianId}/medical-fields/{medicalFieldId}
+    @DeleteMapping("/{physicianId}/medical-fields/{medicalFieldId}")
+    public ResponseEntity<?> removeMedicalField(@PathVariable UUID physicianId, @PathVariable UUID medicalFieldId) {
+        String message = physicianService.removeMedicalField(physicianId, medicalFieldId);
+        if (message.equals("The physician with that id does not exist")
+                || message.equals("The physician does not have that medical field")) {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
+        } else {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
+        }
+    }
+
+    // DELETE /api/physicians/{physicianId}/consulting-room
+    @DeleteMapping("/{physicianId}/consulting-room")
+    public ResponseEntity<?> leaveConsultingRoom(@PathVariable UUID physicianId) {
+        String message = physicianService.leaveConsultingRoom(physicianId);
+        if (message.equals("The physician with that id does not exist")) {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
+        } else if (message.equals("The physician has no consulting room")) {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.CONFLICT);
+        } else {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
         }
     }
 
@@ -82,11 +109,11 @@ public class PhysicianController {
         String message = physicianService.changeConsultingRoom(physicianId, roomNumber);
         if (message.equals("The physician with that id does not exist")
                 || message.equals("The consulting room with that roomNumber does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
         } else if (message.equals("That consulting room is taken by another physician")) {
-            return new ResponseEntity<>(message, HttpStatus.CONFLICT);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.CONFLICT);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.OK);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
         }
     }
 
@@ -94,11 +121,11 @@ public class PhysicianController {
     public ResponseEntity<?> delete(@PathVariable UUID id) {
         String message = physicianService.delete(id);
         if (message.equals("The physician with that id does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
         } else if (message.equals("That physician has consultations, delete them first")) {
-            return new ResponseEntity<>(message, HttpStatus.CONFLICT);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.CONFLICT);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.OK);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
         }
     }
 }
