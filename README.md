@@ -59,7 +59,12 @@ To build a jar instead: `./mvnw package -DskipTests`, then
 
 ## Endpoints
 
-All paths start with `http://localhost:8080/api`.
+All paths start with `http://localhost:8080/api`. The full reference for frontend developers is in
+[API_DOCUMENTATION.md](API_DOCUMENTATION.md).
+
+Every answer is JSON. Messages (success and errors) come as `{"message": "..."}`, and a successful `save`
+also returns the id of the new row: `{"message": "Consultation saved successfully", "id": "..."}`.
+CORS is open to `http://localhost:*` and `http://127.0.0.1:*` so a frontend dev server can call the API.
 
 ### Part A — CRUD (A2)
 
@@ -68,7 +73,7 @@ The same five endpoints exist for `medical-fields`, `consulting-rooms`, `physici
 
 | Method | Path | Success | Error |
 |---|---|---|---|
-| POST | `/{path}/save` | 201 `Consultation saved successfully` | 404 when a referenced id does not exist |
+| POST | `/{path}/save` | 201 `Consultation saved successfully` + new `id` | 404 when a referenced id does not exist |
 | GET | `/{path}/all` | 200 list | — |
 | GET | `/{path}/{id}` | 200 entity | 404 `The consultation with that id does not exist` |
 | PUT | `/{path}/update/{id}` | 200 `Consultation updated successfully` | 404 |
@@ -113,6 +118,22 @@ from the database, the delete endpoint answers 409 with a message that says what
 | `/consulting-rooms/delete/{id}` | a physician sits in the room | `That consulting room is taken by a physician, move the physician first` |
 | `/physicians/delete/{id}` | the physician has consultations | `That physician has consultations, delete them first` |
 | `/outpatients/delete/{id}` | the outpatient has consultations | `That outpatient has consultations, delete them first` |
+
+### Extra: validation added for the frontend
+
+Also not asked by the paper. These cases used to end in a 500 error or silently break data:
+
+| Endpoint | Rule | Answer |
+|---|---|---|
+| `/outpatients/save`, `/outpatients/update/{id}` | `nationalId` is unique | 409 `An outpatient with that national ID already exists` |
+| `/consulting-rooms/save`, `/consulting-rooms/update/{id}` | `roomNumber` is unique (D4 finds rooms by number) | 409 `A consulting room with that roomNumber already exists` |
+| `/consultations/save`, `/consultations/update/{id}` | `consultDate` is required | 400 `Consultation date is required` |
+| `/consultations/update/{id}` | D1 rules again when the date or physician changes (keeping the old date is allowed) | 400 `Consultation date cannot be in the past`; 409 `Physician is already booked on that date` |
+| `/physicians/save` | the room must be free (same rule as D4) | 409 `That consulting room is taken by another physician` |
+| `/physicians/update/{id}` | only `firstName`, `lastName`, `licenceNumber`; the room and fields are no longer wiped when left out | — |
+| DELETE `/physicians/{physicianId}/medical-fields/{medicalFieldId}` | new: remove one medical field | 200 `Medical field removed from the physician`; 404 |
+| DELETE `/physicians/{physicianId}/consulting-room` | new: the physician leaves their room | 200 `The physician left the consulting room`; 409 `The physician has no consulting room` |
+| any | malformed request: bad UUID, bad enum, bad date, missing parameter, broken JSON, unknown sort field | 400 with a `message` (`ApiExceptionHandler`) |
 
 ## Seed data (Step 0)
 
