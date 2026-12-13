@@ -15,6 +15,11 @@ public interface ConsultingRoomRepository extends JpaRepository<ConsultingRoom, 
     // D4: the room with that roomNumber, if any
     Optional<ConsultingRoom> findByRoomNumber(int roomNumber);
 
+    // roomNumber must stay unique, or findByRoomNumber above would find two rooms and crash (500)
+    boolean existsByRoomNumber(int roomNumber);
+
+    boolean existsByRoomNumberAndIdNot(int roomNumber, UUID id);
+
     // C2: rooms that no physician occupies, sorted by roomNumber
     @Query("SELECT r FROM ConsultingRoom r WHERE NOT EXISTS (SELECT p FROM Physician p WHERE p.consultingRoom = r) ORDER BY r.roomNumber")
     List<ConsultingRoom> findFreeRooms();

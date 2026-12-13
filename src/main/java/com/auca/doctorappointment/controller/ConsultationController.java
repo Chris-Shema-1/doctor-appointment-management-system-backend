@@ -3,6 +3,7 @@ package com.auca.doctorappointment.controller;
 import com.auca.doctorappointment.entity.Consultation;
 import com.auca.doctorappointment.entity.ConsultationStatus;
 import com.auca.doctorappointment.service.ConsultationService;
+import com.auca.doctorappointment.response.MessageResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -29,13 +30,14 @@ public class ConsultationController {
         String message = consultationService.save(consultation);
         if (message.equals("The outpatient with that id does not exist")
                 || message.equals("The physician with that id does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
-        } else if (message.equals("Consultation date cannot be in the past")) {
-            return new ResponseEntity<>(message, HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
+        } else if (message.equals("Consultation date cannot be in the past")
+                || message.equals("Consultation date is required")) {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.BAD_REQUEST);
         } else if (message.equals("Physician is already booked on that date")) {
-            return new ResponseEntity<>(message, HttpStatus.CONFLICT);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.CONFLICT);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.CREATED);
+            return new ResponseEntity<>(new MessageResponse(message, consultation.getId()), HttpStatus.CREATED);
         }
     }
 
@@ -44,24 +46,28 @@ public class ConsultationController {
         return new ResponseEntity<>(consultationService.getAll(), HttpStatus.OK);
     }
 
-    // B2: GET /api/consultations/by-status?status=BOOKED
+    
     @GetMapping("/by-status")
     public ResponseEntity<List<Consultation>> getByStatus(@RequestParam ConsultationStatus status) {
         return new ResponseEntity<>(consultationService.getByStatus(status), HttpStatus.OK);
     }
 
-    // B3: GET /api/consultations/between?start=2026-10-01&end=2026-10-31
+    
     @GetMapping("/between")
     public ResponseEntity<List<Consultation>> getBetween(@RequestParam String start, @RequestParam String end) {
         return new ResponseEntity<>(consultationService.getBetween(LocalDate.parse(start), LocalDate.parse(end)),
                 HttpStatus.OK);
     }
 
-    // Bonus: GET /api/consultations/page?page=0&size=5&sort=consultDate,desc
+    
     @GetMapping("/page")
-    public ResponseEntity<Page<Consultation>> getPage(@RequestParam int page, @RequestParam int size,
+    public ResponseEntity<?> getPage(@RequestParam int page, @RequestParam int size,
             @RequestParam String sort) {
-        // "consultDate,desc" -> field consultDate, direction DESC (ASC when no direction is given)
+        // PageRequest.of throws (500) for these, so answer 400 first
+        if (page < 0 || size < 1) {
+            return new ResponseEntity<>(new MessageResponse("page must be 0 or more and size must be 1 or more"),
+                    HttpStatus.BAD_REQUEST);
+        }
         String[] parts = sort.split(",");
         Sort.Direction direction = Sort.Direction.ASC;
         if (parts.length > 1 && parts[1].equalsIgnoreCase("desc")) {
@@ -71,28 +77,28 @@ public class ConsultationController {
         return new ResponseEntity<>(consultationService.getPage(pageable), HttpStatus.OK);
     }
 
-    // F1: GET /api/consultations/stats/by-status
+    //  GET /api/
     @GetMapping("/stats/by-status")
     public ResponseEntity<List<Object[]>> getStatsByStatus() {
         return new ResponseEntity<>(consultationService.getStatsByStatus(), HttpStatus.OK);
     }
 
-    // F2: PATCH /api/consultations/cancel-day?physicianId=...&date=2026-10-20
+   
     @PatchMapping("/cancel-day")
     public ResponseEntity<?> cancelDay(@RequestParam UUID physicianId, @RequestParam String date) {
-        return new ResponseEntity<>(consultationService.cancelDay(physicianId, LocalDate.parse(date)), HttpStatus.OK);
+        return new ResponseEntity<>(new MessageResponse(consultationService.cancelDay(physicianId, LocalDate.parse(date))), HttpStatus.OK);
     }
 
-    // D2: PATCH /api/consultations/{id}/status?status=CHECKED_IN
+    
     @PatchMapping("/{id}/status")
     public ResponseEntity<?> changeStatus(@PathVariable UUID id, @RequestParam ConsultationStatus status) {
         String message = consultationService.changeStatus(id, status);
         if (message.equals("The consultation with that id does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
         } else if (message.startsWith("Cannot change status from")) {
-            return new ResponseEntity<>(message, HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.BAD_REQUEST);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.OK);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
         }
     }
 
@@ -100,7 +106,7 @@ public class ConsultationController {
     public ResponseEntity<?> getById(@PathVariable UUID id) {
         Optional<Consultation> consultation = consultationService.getById(id);
         if (consultation.isEmpty()) {
-            return new ResponseEntity<>("The consultation with that id does not exist", HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse("The consultation with that id does not exist"), HttpStatus.NOT_FOUND);
         } else {
             return new ResponseEntity<>(consultation.get(), HttpStatus.OK);
         }
@@ -112,9 +118,14 @@ public class ConsultationController {
         if (message.equals("The consultation with that id does not exist")
                 || message.equals("The outpatient with that id does not exist")
                 || message.equals("The physician with that id does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
+        } else if (message.equals("Consultation date cannot be in the past")
+                || message.equals("Consultation date is required")) {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.BAD_REQUEST);
+        } else if (message.equals("Physician is already booked on that date")) {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.CONFLICT);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.OK);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
         }
     }
 
@@ -122,11 +133,11 @@ public class ConsultationController {
     public ResponseEntity<?> delete(@PathVariable UUID id) {
         String message = consultationService.delete(id);
         if (message.equals("The consultation with that id does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
         } else if (message.equals("That consultation has lab tests, delete them first")) {
-            return new ResponseEntity<>(message, HttpStatus.CONFLICT);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.CONFLICT);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.OK);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
         }
     }
 }

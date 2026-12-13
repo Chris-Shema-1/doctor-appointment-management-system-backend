@@ -37,6 +37,11 @@ public class PhysicianService {
         if (problem != null) {
             return problem;
         }
+        // same rule as D4: a new physician cannot be put in a room someone else already sits in
+        if (physician.getConsultingRoom() != null
+                && physicianRepository.existsByConsultingRoom(physician.getConsultingRoom())) {
+            return "That consulting room is taken by another physician";
+        }
         physician.setId(null);
         physicianRepository.save(physician);
         return "Physician saved successfully";
@@ -56,14 +61,12 @@ public class PhysicianService {
         return physicianRepository.findByMedicalFieldName(name);
     }
 
+    // only the physician's own details; the consulting room and the medical fields are changed through their
+    // own endpoints (D3, D4 and the remove ones below), so an update that leaves them out cannot wipe them
     public String update(UUID id, Physician newData) {
         Optional<Physician> physician = physicianRepository.findById(id);
         if (physician.isEmpty()) {
             return "The physician with that id does not exist";
-        }
-        String problem = loadRoomAndFields(newData, physician.get());
-        if (problem != null) {
-            return problem;
         }
         physician.get().setFirstName(newData.getFirstName());
         physician.get().setLastName(newData.getLastName());
@@ -90,6 +93,35 @@ public class PhysicianService {
         physician.get().getMedicalFields().add(medicalField.get());
         physicianRepository.save(physician.get());
         return "Medical field added to the physician";
+    }
+
+    // the opposite of D3: take one medical field away and keep the others
+    @Transactional
+    public String removeMedicalField(UUID physicianId, UUID medicalFieldId) {
+        Optional<Physician> physician = physicianRepository.findById(physicianId);
+        if (physician.isEmpty()) {
+            return "The physician with that id does not exist";
+        }
+        boolean removed = physician.get().getMedicalFields().removeIf(m -> m.getId().equals(medicalFieldId));
+        if (!removed) {
+            return "The physician does not have that medical field";
+        }
+        physicianRepository.save(physician.get());
+        return "Medical field removed from the physician";
+    }
+
+    // the physician leaves their consulting room, which becomes free (shows up in C2)
+    public String leaveConsultingRoom(UUID physicianId) {
+        Optional<Physician> physician = physicianRepository.findById(physicianId);
+        if (physician.isEmpty()) {
+            return "The physician with that id does not exist";
+        }
+        if (physician.get().getConsultingRoom() == null) {
+            return "The physician has no consulting room";
+        }
+        physician.get().setConsultingRoom(null);
+        physicianRepository.save(physician.get());
+        return "The physician left the consulting room";
     }
 
     // D4: give the physician the room with that roomNumber; the old room becomes free (check with C2)
@@ -135,6 +167,10 @@ public class PhysicianService {
 
         ConsultingRoom room = null;
         if (from.getConsultingRoom() != null) {
+            // {"consultingRoom": {}} has no id: findById(null) would crash with a 500
+            if (from.getConsultingRoom().getId() == null) {
+                return "The consulting room with that id does not exist";
+            }
             Optional<ConsultingRoom> found = consultingRoomRepository.findById(from.getConsultingRoom().getId());
             if (found.isEmpty()) {
                 return "The consulting room with that id does not exist";
@@ -145,6 +181,9 @@ public class PhysicianService {
         List<MedicalField> fields = new ArrayList<>();
         if (from.getMedicalFields() != null) {
             for (MedicalField ref : from.getMedicalFields()) {
+                if (ref == null || ref.getId() == null) {
+                    return "That medical field does not exist";
+                }
                 Optional<MedicalField> found = medicalFieldRepository.findById(ref.getId());
                 if (found.isEmpty()) {
                     return "That medical field does not exist";

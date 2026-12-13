@@ -15,7 +15,7 @@ public class DashboardController {
     @Autowired
     private DashboardService dashboardService;
 
-    // Bonus: GET /api/dashboard/summary
+    //  GET /api/dashboard/summary
     @GetMapping("/summary")
     public ResponseEntity<Map<String, Long>> getSummary() {
         return new ResponseEntity<>(dashboardService.getSummary(), HttpStatus.OK);

@@ -2,6 +2,7 @@ package com.auca.doctorappointment.controller;
 
 import com.auca.doctorappointment.entity.Outpatient;
 import com.auca.doctorappointment.service.OutpatientService;
+import com.auca.doctorappointment.response.MessageResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,7 +21,13 @@ public class OutpatientController {
 
     @PostMapping("/save")
     public ResponseEntity<?> save(@RequestBody Outpatient outpatient) {
-        return new ResponseEntity<>(outpatientService.save(outpatient), HttpStatus.CREATED);
+        String message = outpatientService.save(outpatient);
+        if (message.equals("An outpatient with that national ID already exists")) {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.CONFLICT);
+        } else {
+            // save() fills in the generated id on this same object, so it can be sent back
+            return new ResponseEntity<>(new MessageResponse(message, outpatient.getId()), HttpStatus.CREATED);
+        }
     }
 
     @GetMapping("/all")
@@ -39,7 +46,7 @@ public class OutpatientController {
     public ResponseEntity<?> getOfPhysician(@PathVariable UUID physicianId) {
         Optional<List<Outpatient>> outpatients = outpatientService.getOfPhysician(physicianId);
         if (outpatients.isEmpty()) {
-            return new ResponseEntity<>("The physician with that id does not exist", HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse("The physician with that id does not exist"), HttpStatus.NOT_FOUND);
         } else {
             return new ResponseEntity<>(outpatients.get(), HttpStatus.OK);
         }
@@ -49,7 +56,7 @@ public class OutpatientController {
     public ResponseEntity<?> getById(@PathVariable UUID id) {
         Optional<Outpatient> outpatient = outpatientService.getById(id);
         if (outpatient.isEmpty()) {
-            return new ResponseEntity<>("The outpatient with that id does not exist", HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse("The outpatient with that id does not exist"), HttpStatus.NOT_FOUND);
         } else {
             return new ResponseEntity<>(outpatient.get(), HttpStatus.OK);
         }
@@ -59,9 +66,11 @@ public class OutpatientController {
     public ResponseEntity<?> update(@PathVariable UUID id, @RequestBody Outpatient outpatient) {
         String message = outpatientService.update(id, outpatient);
         if (message.equals("The outpatient with that id does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
+        } else if (message.equals("An outpatient with that national ID already exists")) {
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.CONFLICT);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.OK);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
         }
     }
 
@@ -69,11 +78,11 @@ public class OutpatientController {
     public ResponseEntity<?> delete(@PathVariable UUID id) {
         String message = outpatientService.delete(id);
         if (message.equals("The outpatient with that id does not exist")) {
-            return new ResponseEntity<>(message, HttpStatus.NOT_FOUND);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.NOT_FOUND);
         } else if (message.equals("That outpatient has consultations, delete them first")) {
-            return new ResponseEntity<>(message, HttpStatus.CONFLICT);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.CONFLICT);
         } else {
-            return new ResponseEntity<>(message, HttpStatus.OK);
+            return new ResponseEntity<>(new MessageResponse(message), HttpStatus.OK);
         }
     }
 }

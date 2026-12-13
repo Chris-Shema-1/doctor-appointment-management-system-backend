@@ -24,6 +24,10 @@ public class OutpatientService {
     private ConsultationRepository consultationRepository;
 
     public String save(Outpatient outpatient) {
+        // the database refuses a second row with the same national_id (500); say why instead
+        if (outpatient.getNationalId() != null && outpatientRepository.existsByNationalId(outpatient.getNationalId())) {
+            return "An outpatient with that national ID already exists";
+        }
         outpatient.setId(null);
         outpatientRepository.save(outpatient);
         return "Outpatient saved successfully";
@@ -55,6 +59,11 @@ public class OutpatientService {
         Optional<Outpatient> outpatient = outpatientRepository.findById(id);
         if (outpatient.isEmpty()) {
             return "The outpatient with that id does not exist";
+        }
+        // keeping their own national ID is fine; taking another outpatient's is not
+        if (newData.getNationalId() != null
+                && outpatientRepository.existsByNationalIdAndIdNot(newData.getNationalId(), id)) {
+            return "An outpatient with that national ID already exists";
         }
         outpatient.get().setFirstName(newData.getFirstName());
         outpatient.get().setLastName(newData.getLastName());

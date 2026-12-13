@@ -41,6 +41,9 @@ public class ConsultationService {
             return problem;
         }
 
+        if (consultation.getConsultDate() == null) {
+            return "Consultation date is required";
+        }
         // D1: no consultations in the past
         if (consultation.getConsultDate().isBefore(LocalDate.now())) {
             return "Consultation date cannot be in the past";
@@ -121,14 +124,39 @@ public class ConsultationService {
         if (consultation.isEmpty()) {
             return "The consultation with that id does not exist";
         }
-        String problem = loadOutpatientAndPhysician(newData, consultation.get());
+        // load the real outpatient and physician onto newData first, so nothing on the stored
+        // consultation changes until every check below has passed
+        String problem = loadOutpatientAndPhysician(newData, newData);
         if (problem != null) {
             return problem;
         }
-        consultation.get().setConsultDate(newData.getConsultDate());
-        consultation.get().setComplaint(newData.getComplaint());
+        if (newData.getConsultDate() == null) {
+            return "Consultation date is required";
+        }
+
+        Consultation current = consultation.get();
+        boolean dateChanged = !newData.getConsultDate().equals(current.getConsultDate());
+        boolean physicianChanged = !newData.getPhysician().getId().equals(current.getPhysician().getId());
+
+        // D1 again: a consultation may keep its old (past) date, e.g. to fix the complaint of an ATTENDED one,
+        // but it cannot be moved to a past date
+        if (dateChanged && newData.getConsultDate().isBefore(LocalDate.now())) {
+            return "Consultation date cannot be in the past";
+        }
+        // D1 again: moving it to another day or physician must not double-book the physician
+        if ((dateChanged || physicianChanged)
+                && current.getStatus() != ConsultationStatus.CANCELLED
+                && consultationRepository.existsByPhysicianAndConsultDateAndStatusNotAndIdNot(
+                        newData.getPhysician(), newData.getConsultDate(), ConsultationStatus.CANCELLED, id)) {
+            return "Physician is already booked on that date";
+        }
+
+        current.setOutpatient(newData.getOutpatient());
+        current.setPhysician(newData.getPhysician());
+        current.setConsultDate(newData.getConsultDate());
+        current.setComplaint(newData.getComplaint());
         // D2: the status is not copied here; it only changes through PATCH /{id}/status
-        consultationRepository.save(consultation.get());
+        consultationRepository.save(current);
         return "Consultation updated successfully";
     }
 
